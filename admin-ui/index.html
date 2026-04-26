@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin · Access Observability</title>
+  <style>
+    :root {
+      --bg: #f9f9f7; --surface: #ffffff; --text: #1a1a18; --muted: #6b6b63;
+      --accent: #2d6a4f; --line: #e0e0d8; --radius: 8px; --font: system-ui, sans-serif;
+    }
+    [data-theme="dark"] {
+      --bg: #151512; --surface: #1e1e1b; --text: #ebebdf; --muted: #8a8a7a;
+      --accent: #52b788; --line: #2a2a26;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+    a { color: var(--accent); }
+
+    /* ── Layout ── */
+    .app-header { background: var(--surface); border-bottom: 1px solid var(--line);
+                  padding: .75rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 700; font-size: 1rem; text-decoration: none; color: var(--text); }
+    .header-actions { display: flex; gap: .75rem; align-items: center; }
+    .main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem; }
+
+    /* ── Login ── */
+    .login-wrap { max-width: 360px; margin: 6rem auto; }
+    .login-card { background: var(--surface); border: 1px solid var(--line);
+                  border-radius: var(--radius); padding: 2rem; }
+    .login-card h1 { font-size: 1.25rem; margin-bottom: 1.5rem; }
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .35rem; }
+    .field input { width: 100%; padding: .55rem .75rem; border: 1px solid var(--line);
+                   border-radius: var(--radius); background: var(--bg); color: var(--text);
+                   font-size: .95rem; }
+    .field input:focus { outline: 2px solid var(--accent); }
+    .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1.1rem;
+           border: none; border-radius: var(--radius); cursor: pointer; font-size: .9rem; font-weight: 600; }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; justify-content: center; }
+    .btn-secondary { background: transparent; border: 1px solid var(--line); color: var(--text); }
+    .error-msg { color: #d32f2f; font-size: .85rem; margin-top: .75rem; }
+
+    /* ── Dashboard ── */
+    .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                 gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--line);
+                 border-radius: var(--radius); padding: 1.25rem; }
+    .stat-value { font-size: 2rem; font-weight: 700; display: block; }
+    .stat-label { font-size: .8rem; color: var(--muted); margin-top: .25rem; display: block; }
+
+    .section-title { font-size: 1rem; font-weight: 600; margin: 1.75rem 0 .75rem; }
+
+    /* Bar chart */
+    .bar-chart { display: flex; align-items: flex-end; gap: .3rem; height: 90px; }
+    .bar-col { display: flex; flex-direction: column; align-items: center; flex: 1; }
+    .bar { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0;
+           opacity: .75; min-height: 3px; transition: height .3s; }
+    .bar:hover { opacity: 1; }
+    .bar-lbl { font-size: .6rem; color: var(--muted); margin-top: .2rem; }
+
+    /* Page list */
+    .page-row { display: flex; align-items: center; gap: .75rem; padding: .5rem 0;
+                border-bottom: 1px solid var(--line); }
+    .page-bar { height: 6px; background: var(--accent); border-radius: 3px; opacity: .65; flex-shrink: 0; }
+    .page-name { font-size: .88rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .page-count { font-size: .8rem; color: var(--muted); font-family: monospace; }
+
+    /* Events table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th { text-align: left; padding: .5rem .75rem; border-bottom: 2px solid var(--line);
+         color: var(--muted); font-weight: 600; }
+    td { padding: .45rem .75rem; border-bottom: 1px solid var(--line); }
+    tr:hover td { background: var(--bg); }
+    .pagination { display: flex; gap: .5rem; margin-top: 1rem; align-items: center; }
+
+    .hidden { display: none !important; }
+    .loader { color: var(--muted); font-size: .9rem; padding: 2rem 0; }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4caf50; margin-right: .4rem; }
+    .status-dot.offline { background: var(--muted); }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header class="app-header">
+  <a class="brand" href="/">◎ Observability Admin</a>
+  <div class="header-actions">
+    <span id="api-status-indicator"><span class="status-dot offline" id="status-dot"></span><span id="status-text">—</span></span>
+    <button class="btn btn-secondary" id="btn-theme" onclick="toggleTheme()">◐</button>
+    <button class="btn btn-secondary" id="btn-logout" onclick="logout()" style="display:none">Salir</button>
+  </div>
+</header>
+
+<!-- ── Login ── -->
+<div id="view-login" class="login-wrap">
+  <div class="login-card">
+    <h1>Acceso</h1>
+    <div class="field">
+      <label for="inp-user">Usuario</label>
+      <input id="inp-user" type="text" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label for="inp-pass">Contraseña</label>
+      <input id="inp-pass" type="password" autocomplete="current-password" />
+    </div>
+    <button class="btn btn-primary" onclick="doLogin()">Entrar</button>
+    <p class="error-msg hidden" id="login-error"></p>
+  </div>
+</div>
+
+<!-- ── Dashboard ── -->
+<main id="view-dash" class="main hidden">
+
+  <!-- KPIs -->
+  <div class="dash-grid">
+    <div class="stat-card">
+      <span class="stat-value" id="kpi-7d">—</span>
+      <span class="stat-label">Visitas últimos 7 días</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="kpi-mobile">—</span>
+      <span class="stat-label">Mobile (7 días)</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="kpi-desktop">—</span>
+      <span class="stat-label">Desktop (7 días)</span>
+    </div>
+  </div>
+
+  <!-- Visits 7d bar chart -->
+  <p class="section-title">Visitas por día (7 días)</p>
+  <div class="bar-chart" id="chart-7d"></div>
+
+  <!-- Visits 30d bar chart -->
+  <p class="section-title">Visitas por día (30 días)</p>
+  <div class="bar-chart" id="chart-30d"></div>
+
+  <!-- Top pages -->
+  <p class="section-title">Páginas más visitadas (7 días)</p>
+  <div id="top-pages"></div>
+
+  <!-- Top countries -->
+  <p class="section-title">Países (7 días)</p>
+  <div id="top-countries"></div>
+
+  <!-- Events table -->
+  <p class="section-title">Últimos eventos</p>
+  <div id="filter-bar" style="display:flex;gap:.5rem;margin-bottom:.75rem;flex-wrap:wrap">
+    <input id="f-page" placeholder="Filtrar página" style="padding:.4rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:.85rem" />
+    <select id="f-device" style="padding:.4rem .6rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:.85rem">
+      <option value="">Todos los dispositivos</option>
+      <option value="mobile">Mobile</option>
+      <option value="desktop">Desktop</option>
+      <option value="unknown">Unknown</option>
+    </select>
+    <button class="btn btn-secondary" onclick="loadEvents(1)" style="font-size:.85rem">Filtrar</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Página</th><th>Dispositivo</th><th>Lang</th><th>País</th><th>Referrer</th></tr></thead>
+      <tbody id="events-body"></tbody>
+    </table>
+  </div>
+  <div class="pagination" id="events-pagination"></div>
+
+</main>
+
+<script>
+const API = "https://api.estevezalvarez.com";
+let _token = sessionStorage.getItem("obs_token") || "";
+let _eventsPage = 1;
+
+// ── Theme ──
+function toggleTheme() {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("obs_theme", t);
+}
+(function () {
+  const t = localStorage.getItem("obs_theme");
+  if (t) document.documentElement.dataset.theme = t;
+})();
+
+// ── Auth ──
+async function doLogin() {
+  const user = document.getElementById("inp-user").value.trim();
+  const pass = document.getElementById("inp-pass").value;
+  const err = document.getElementById("login-error");
+  err.classList.add("hidden");
+  try {
+    const res = await fetch(`${API}/admin/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: user, password: pass }),
+    });
+    if (!res.ok) throw new Error("Credenciales incorrectas");
+    const data = await res.json();
+    _token = data.access_token;
+    sessionStorage.setItem("obs_token", _token);
+    showDash();
+  } catch (e) {
+    err.textContent = e.message;
+    err.classList.remove("hidden");
+  }
+}
+
+function logout() {
+  sessionStorage.removeItem("obs_token");
+  _token = "";
+  document.getElementById("view-dash").classList.add("hidden");
+  document.getElementById("view-login").classList.remove("hidden");
+  document.getElementById("btn-logout").style.display = "none";
+}
+
+async function apiFetch(path) {
+  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${_token}` } });
+  if (res.status === 401) { logout(); throw new Error("Session expired"); }
+  return res.json();
+}
+
+// ── Render ──
+function renderBarChart(id, rows, maxDays) {
+  const el = document.getElementById(id);
+  if (!rows.length) { el.innerHTML = '<span style="color:var(--muted);font-size:.85rem">Sin datos</span>'; return; }
+  const max = Math.max(...rows.map(r => r.total), 1);
+  el.innerHTML = rows.map(r => {
+    const pct = Math.round((r.total / max) * 100);
+    const label = r.date.slice(5); // MM-DD
+    return `<div class="bar-col" title="${r.date}: ${r.total} visitas">
+      <div class="bar" style="height:${pct}%"></div>
+      <span class="bar-lbl">${label}</span>
+    </div>`;
+  }).join("");
+}
+
+function renderPageList(id, rows) {
+  const el = document.getElementById(id);
+  if (!rows.length) { el.innerHTML = '<span style="color:var(--muted);font-size:.85rem">Sin datos</span>'; return; }
+  const max = Math.max(...rows.map(r => r.visits), 1);
+  el.innerHTML = rows.map(r => {
+    const w = Math.round((r.visits / max) * 180);
+    return `<div class="page-row">
+      <div class="page-bar" style="width:${w}px"></div>
+      <span class="page-name" title="${r.page}">${r.page}</span>
+      <span class="page-count">${r.visits}</span>
+    </div>`;
+  }).join("");
+}
+
+function renderEvents(items) {
+  const tbody = document.getElementById("events-body");
+  if (!items.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);padding:1rem">Sin eventos</td></tr>'; return; }
+  tbody.innerHTML = items.map(e => `<tr>
+    <td>${new Date(e.created_at).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</td>
+    <td>${e.page}</td>
+    <td>${e.device}</td>
+    <td>${e.lang || "—"}</td>
+    <td>${e.country || "—"}</td>
+    <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${e.referrer || ""}">${e.referrer || "—"}</td>
+  </tr>`).join("");
+}
+
+function renderPagination(total, page, pageSize) {
+  const pages = Math.ceil(total / pageSize);
+  const el = document.getElementById("events-pagination");
+  el.innerHTML = "";
+  if (pages <= 1) return;
+  for (let i = 1; i <= Math.min(pages, 10); i++) {
+    const btn = document.createElement("button");
+    btn.className = "btn btn-secondary";
+    btn.style.padding = ".3rem .65rem";
+    btn.style.fontWeight = i === page ? "700" : "400";
+    btn.textContent = i;
+    btn.onclick = () => loadEvents(i);
+    el.appendChild(btn);
+  }
+  if (pages > 10) {
+    const span = document.createElement("span");
+    span.style.color = "var(--muted)";
+    span.style.fontSize = ".85rem";
+    span.textContent = `… ${total} total`;
+    el.appendChild(span);
+  }
+}
+
+async function loadEvents(page) {
+  _eventsPage = page;
+  const filterPage = encodeURIComponent(document.getElementById("f-page").value.trim());
+  const filterDevice = document.getElementById("f-device").value;
+  let qs = `?page=${page}&page_size=20`;
+  if (filterPage) qs += `&event_page=${filterPage}`;
+  if (filterDevice) qs += `&device=${filterDevice}`;
+  try {
+    const data = await apiFetch(`/admin/events${qs}`);
+    renderEvents(data.items);
+    renderPagination(data.total, data.page, data.page_size);
+  } catch (_) {}
+}
+
+async function loadDashboard() {
+  try {
+    const data = await apiFetch("/admin/summary");
+    document.getElementById("kpi-7d").textContent = data.total_7d;
+    document.getElementById("kpi-mobile").textContent = data.devices.mobile;
+    document.getElementById("kpi-desktop").textContent = data.devices.desktop;
+    renderBarChart("chart-7d", data.daily_visits, 7);
+    renderBarChart("chart-30d", data.daily_visits_30d, 30);
+    renderPageList("top-pages", data.top_pages);
+    renderPageList("top-countries", data.top_countries);
+    setStatus(true);
+  } catch (_) {
+    setStatus(false);
+  }
+  await loadEvents(1);
+}
+
+function setStatus(ok) {
+  document.getElementById("status-dot").className = ok ? "status-dot" : "status-dot offline";
+  document.getElementById("status-text").textContent = ok ? "online" : "offline";
+}
+
+function showDash() {
+  document.getElementById("view-login").classList.add("hidden");
+  document.getElementById("view-dash").classList.remove("hidden");
+  document.getElementById("btn-logout").style.display = "";
+  loadDashboard();
+}
+
+// ── Init ──
+if (_token) {
+  showDash();
+} else {
+  document.getElementById("inp-pass").addEventListener("keydown", e => {
+    if (e.key === "Enter") doLogin();
+  });
+}
+</script>
+</body>
+</html>
